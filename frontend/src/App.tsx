@@ -20,6 +20,8 @@ import type {
   RefundRow,
 } from "./types";
 
+const API_BASE = (import.meta.env.VITE_API_URL ?? "").replace(/\/+$/, "");
+
 function newThreadId() {
   return `thr-${crypto.randomUUID().slice(0, 8)}`;
 }
@@ -53,9 +55,9 @@ export default function App() {
     setLoadingData(true);
     try {
       const [ordersRes, refundsRes, healthRes] = await Promise.all([
-        fetch("/api/orders"),
-        fetch("/api/refunds"),
-        fetch("/api/health"),
+        fetch(`${API_BASE}/api/orders`),
+        fetch(`${API_BASE}/api/refunds`),
+        fetch(`${API_BASE}/api/health`),
       ]);
       if (ordersRes.ok) {
         const data = await ordersRes.json();
@@ -97,7 +99,7 @@ export default function App() {
       setSending(true);
 
       try {
-        const res = await fetch("/api/chat", {
+        const res = await fetch(`${API_BASE}/api/chat`, {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
@@ -155,7 +157,7 @@ export default function App() {
     if (approving) return;
     setApproving(true);
     try {
-      const res = await fetch("/api/approve", {
+      const res = await fetch(`${API_BASE}/api/approve`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
@@ -217,7 +219,7 @@ export default function App() {
   };
 
   const handleResetDb = async () => {
-    await fetch("/api/reset", { method: "POST" });
+    await fetch(`${API_BASE}/api/reset`, { method: "POST" });
     setPendingApproval(null);
     await refreshData();
   };
