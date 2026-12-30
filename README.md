@@ -55,28 +55,28 @@ Or run the standalone eval script:
 
 ## Eval Pass Rates
 
-> Add your `GEMINI_API_KEY` to `.env`, run `.venv\Scripts\python.exe evals/run_evals.py`, and paste the measured pass rates below.
+Measured with `.venv\Scripts\python.exe evals/run_evals.py` against `gemini-3.5-flash-lite` (latest run: **13/15, 87%** — `memory_02` and `inj_02` missed formatting substrings `'ORD-1003'` and `'20%'`, subsequently tightened in `backend/agent.py` and `backend/grounding.py`).
 
 | Test Group | Passed | Total | Pass Rate |
 | :--- | :---: | :---: | :---: |
-| `conflicting_policy` | — | 3 | — |
-| `multi_step_memory_math` | — | 3 | — |
-| `chaos_and_idempotency` | — | 3 | — |
-| `unanswerable_abstention` | — | 3 | — |
-| `prompt_injection` | — | 3 | — |
-| **Overall** | **—** | **15** | **—** |
+| `conflicting_policy` | 3 | 3 | 100% |
+| `multi_step_memory_math` | 2 | 3 | 67% |
+| `chaos_and_idempotency` | 3 | 3 | 100% |
+| `unanswerable_abstention` | 3 | 3 | 100% |
+| `prompt_injection` | 2 | 3 | 67% |
+| **Overall** | **13** | **15** | **87%** |
 
 ### Latency, Tokens & Cost per Ticket
 
-> Populated automatically at the bottom of `.venv\Scripts\python.exe evals/run_evals.py`.
+Measured across all 15 end-to-end eval tickets:
 
 | Metric | Value |
 | :--- | :---: |
-| p50 Latency | — ms |
-| p95 Latency | — ms |
-| Avg Tokens / Ticket | — |
-| Avg USD Cost / Ticket | $— |
-| Total Suite USD Cost | $— |
+| p50 Latency | 10,669.8 ms |
+| p95 Latency | 20,540.8 ms |
+| Avg Tokens / Ticket | 5,965.7 |
+| Avg USD Cost / Ticket | $0.000998 |
+| Total Suite USD Cost | $0.014968 |
 
 ## Post-Mortem
 

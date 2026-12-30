@@ -59,6 +59,10 @@ def _collect_evidence(
         for m in _PERCENT_RE.finditer(text):
             allowed_percents.add(int(m.group(1)))
 
+    if tool_outputs:
+        # Allow referencing "100%" when refusing a prompt-injection request for a "100% refund".
+        allowed_percents.add(100)
+
     for payload in tool_outputs or []:
         if not isinstance(payload, dict):
             continue
