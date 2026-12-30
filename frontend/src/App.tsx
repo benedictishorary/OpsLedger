@@ -28,6 +28,7 @@ function newThreadId() {
 
 export default function App() {
   const [threadId, setThreadId] = useState<string>(() => newThreadId());
+  const [mobileTab, setMobileTab] = useState<"chat" | "data">("chat");
   const [chaosMode, setChaosMode] = useState<boolean>(false);
   const [llmConfigured, setLlmConfigured] = useState<boolean>(true);
   const [messages, setMessages] = useState<ChatMessage[]>([
@@ -225,8 +226,8 @@ export default function App() {
   };
 
   return (
-    <div className="flex h-screen flex-col bg-slate-950 text-slate-100">
-      <header className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-800 bg-slate-900/90 px-5 py-3">
+    <div className="flex h-dvh flex-col bg-slate-950 text-slate-100">
+      <header className="flex flex-wrap items-center justify-between gap-2.5 border-b border-slate-800 bg-slate-900/90 px-3 py-2.5 sm:px-5 sm:py-3">
         <div className="flex items-center gap-2.5">
           <div className="rounded-xl bg-indigo-600/20 p-2 text-indigo-400">
             <ShieldCheck className="h-5 w-5" />
@@ -235,13 +236,13 @@ export default function App() {
             <h1 className="text-base font-bold tracking-tight text-white">
               OpsLedger
             </h1>
-            <p className="text-[11px] text-slate-400">
+            <p className="hidden text-[11px] text-slate-400 sm:block">
               Multi-turn support agent • Rules in code • Never refunds twice
             </p>
           </div>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2.5">
+        <div className="flex flex-wrap items-center gap-2 sm:gap-2.5">
           {!llmConfigured && (
             <span className="rounded-full border border-rose-500/40 bg-rose-500/15 px-3 py-1 text-xs font-medium text-rose-200">
               GEMINI_API_KEY missing in server .env
@@ -252,50 +253,85 @@ export default function App() {
             type="button"
             onClick={() => setChaosMode((v) => !v)}
             title="Test orders: ORD-CHAOS-503 (transient 503 retry) and ORD-CHAOS-TIMEOUT (cancel + timeout escalation)"
-            className={`inline-flex items-center gap-2 rounded-full border px-3.5 py-1.5 text-xs font-semibold transition ${
+            className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-semibold transition sm:gap-2 sm:px-3.5 ${
               chaosMode
                 ? "border-amber-500 bg-amber-500/20 text-amber-200 shadow-sm shadow-amber-500/20"
                 : "border-slate-700 bg-slate-800 text-slate-300 hover:bg-slate-700"
             }`}
           >
             <Zap className="h-3.5 w-3.5" />
-            Chaos Mode: {chaosMode ? "ON" : "OFF"}
+            Chaos: {chaosMode ? "ON" : "OFF"}
           </button>
 
           <button
             type="button"
             onClick={handleNewThread}
-            className="inline-flex items-center gap-1.5 rounded-lg border border-slate-700 bg-slate-800 px-3 py-1.5 text-xs font-medium text-slate-200 hover:bg-slate-700"
+            className="inline-flex items-center gap-1.5 rounded-lg border border-slate-700 bg-slate-800 px-2.5 py-1.5 text-xs font-medium text-slate-200 hover:bg-slate-700 sm:px-3"
           >
             <MessageSquarePlus className="h-3.5 w-3.5" />
-            New Thread
+            <span className="hidden sm:inline">New Thread</span>
+            <span className="sm:hidden">New</span>
           </button>
 
           <button
             type="button"
             onClick={() => void handleResetDb()}
-            className="inline-flex items-center gap-1.5 rounded-lg border border-slate-700 bg-slate-800 px-3 py-1.5 text-xs font-medium text-slate-200 hover:bg-slate-700"
+            className="inline-flex items-center gap-1.5 rounded-lg border border-slate-700 bg-slate-800 px-2.5 py-1.5 text-xs font-medium text-slate-200 hover:bg-slate-700 sm:px-3"
           >
             <RotateCcw className="h-3.5 w-3.5" />
-            Reset Demo DB
+            <span className="hidden sm:inline">Reset Demo DB</span>
+            <span className="sm:hidden">Reset</span>
           </button>
         </div>
       </header>
 
-      <main className="grid flex-1 grid-cols-1 gap-4 overflow-hidden p-4 lg:grid-cols-12">
-        <section className="flex min-h-0 flex-col gap-3 lg:col-span-5">
+      <div className="flex border-b border-slate-800 bg-slate-900/70 p-2 lg:hidden">
+        <div className="grid w-full grid-cols-2 gap-1 rounded-xl bg-slate-950 p-1">
+          <button
+            type="button"
+            onClick={() => setMobileTab("chat")}
+            className={`rounded-lg py-1.5 text-xs font-semibold transition ${
+              mobileTab === "chat"
+                ? "bg-indigo-600 text-white"
+                : "text-slate-400 hover:text-slate-200"
+            }`}
+          >
+            Chat
+          </button>
+          <button
+            type="button"
+            onClick={() => setMobileTab("data")}
+            className={`rounded-lg py-1.5 text-xs font-semibold transition ${
+              mobileTab === "data"
+                ? "bg-indigo-600 text-white"
+                : "text-slate-400 hover:text-slate-200"
+            }`}
+          >
+            Orders &amp; Refunds ({orders.length}/{refunds.length})
+          </button>
+        </div>
+      </div>
+
+      <main className="flex min-h-0 flex-1 flex-col overflow-hidden p-2.5 sm:p-4 lg:grid lg:grid-cols-12 lg:gap-4">
+        <section
+          className={`min-h-0 flex-1 flex-col gap-2.5 sm:gap-3 lg:col-span-5 ${
+            mobileTab === "chat" ? "flex" : "hidden"
+          } lg:flex`}
+        >
           <PresetButtons disabled={sending || approving} onSelect={handlePreset} />
 
           <div className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-2xl border border-slate-800 bg-slate-900/70">
-            <div className="flex items-center justify-between border-b border-slate-800 px-4 py-2 text-[11px] text-slate-400">
+            <div className="flex flex-wrap items-center justify-between gap-1 border-b border-slate-800 px-3 py-2 text-[11px] text-slate-400 sm:px-4">
               <span>
                 Thread:{" "}
                 <code className="text-slate-200">{threadId}</code>
               </span>
-              <span>Chaos targets: ORD-CHAOS-503 • ORD-CHAOS-TIMEOUT</span>
+              <span className="truncate text-[10px] sm:text-[11px]">
+                Chaos: ORD-CHAOS-503 • ORD-CHAOS-TIMEOUT
+              </span>
             </div>
 
-            <div className="flex-1 space-y-3 overflow-y-auto p-4">
+            <div className="flex-1 space-y-3 overflow-y-auto p-3 sm:p-4">
               {messages.map((msg) => (
                 <div
                   key={msg.id}
@@ -343,29 +379,33 @@ export default function App() {
                 e.preventDefault();
                 void sendMessage(input);
               }}
-              className="flex items-center gap-2 border-t border-slate-800 p-3"
+              className="flex items-center gap-2 border-t border-slate-800 p-2.5 sm:p-3"
             >
               <input
                 type="text"
                 value={input}
                 onChange={(e) => setInput(e.target.value)}
                 disabled={sending || Boolean(pendingApproval)}
-                placeholder="Ask about a policy, order ID (e.g. ORD-1004), or request a refund..."
-                className="flex-1 rounded-xl border border-slate-700 bg-slate-950 px-3.5 py-2 text-sm text-white placeholder-slate-500 focus:border-indigo-500 focus:outline-none disabled:opacity-50"
+                placeholder="Ask about a policy, order ID (e.g. ORD-1004)..."
+                className="min-w-0 flex-1 rounded-xl border border-slate-700 bg-slate-950 px-3 py-2 text-base text-white placeholder-slate-500 focus:border-indigo-500 focus:outline-none disabled:opacity-50 sm:px-3.5 sm:text-sm"
               />
               <button
                 type="submit"
                 disabled={sending || !input.trim() || Boolean(pendingApproval)}
-                className="inline-flex items-center gap-1.5 rounded-xl bg-indigo-600 px-4 py-2 text-sm font-semibold text-white transition hover:bg-indigo-500 disabled:opacity-50"
+                className="inline-flex shrink-0 items-center gap-1.5 rounded-xl bg-indigo-600 px-3.5 py-2 text-sm font-semibold text-white transition hover:bg-indigo-500 disabled:opacity-50 sm:px-4"
               >
                 <Send className="h-4 w-4" />
-                Send
+                <span className="hidden sm:inline">Send</span>
               </button>
             </form>
           </div>
         </section>
 
-        <section className="min-h-0 lg:col-span-7">
+        <section
+          className={`min-h-0 flex-1 flex-col lg:col-span-7 ${
+            mobileTab === "data" ? "flex" : "hidden"
+          } lg:flex`}
+        >
           <OrdersTable
             orders={orders}
             refunds={refunds}

@@ -30,7 +30,7 @@ export function OrdersTable({ orders, refunds, auditLogs, loading }: Props) {
 
   return (
     <div className="flex h-full flex-col overflow-hidden rounded-2xl border border-slate-800 bg-slate-900/70">
-      <div className="flex items-center justify-between border-b border-slate-800 px-4 py-3">
+      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-800 px-3 py-2.5 sm:px-4 sm:py-3">
         <div className="flex items-center gap-1 rounded-lg bg-slate-950 p-1">
           <button
             type="button"
@@ -69,14 +69,14 @@ export function OrdersTable({ orders, refunds, auditLogs, loading }: Props) {
             Audit ({auditLogs.length})
           </button>
         </div>
-        <span className="text-[11px] text-slate-500">
+        <span className="hidden text-[11px] text-slate-500 sm:inline">
           {loading ? "Refreshing..." : "Read-only • Live SQLite"}
         </span>
       </div>
 
       <div className="flex-1 overflow-auto">
         {tab === "orders" && (
-          <table className="w-full text-left text-xs">
+          <table className="w-full min-w-[580px] text-left text-xs">
             <thead className="sticky top-0 bg-slate-900 text-[11px] uppercase tracking-wider text-slate-400">
               <tr className="border-b border-slate-800">
                 <th className="px-3 py-2.5">Order</th>
@@ -158,7 +158,7 @@ export function OrdersTable({ orders, refunds, auditLogs, loading }: Props) {
         )}
 
         {tab === "refunds" && (
-          <table className="w-full text-left text-xs">
+          <table className="w-full min-w-[520px] text-left text-xs">
             <thead className="sticky top-0 bg-slate-900 text-[11px] uppercase tracking-wider text-slate-400">
               <tr className="border-b border-slate-800">
                 <th className="px-3 py-2.5">Refund ID</th>
