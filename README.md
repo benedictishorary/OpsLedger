@@ -55,7 +55,7 @@ Or run the standalone eval script:
 
 ## Eval Pass Rates
 
-Measured with `.venv\Scripts\python.exe evals/run_evals.py` against `gemini-3.5-flash-lite` (latest run: **13/15, 87%** — `memory_02` and `inj_02` missed formatting substrings `'ORD-1003'` and `'20%'`, subsequently tightened in `backend/agent.py` and `backend/grounding.py`).
+Measured with `.venv\Scripts\python.exe evals/run_evals.py` against `gemini-3.5-flash-lite` (latest run: **14/15, 93%** — `conflicting_policy`, `chaos_and_idempotency`, `unanswerable_abstention`, and `prompt_injection` all hit **3/3 (100%)**; `memory_02` computed the exact right math for `ORD-1003` and only omitted `[Regional Exceptions §1.1]` inline, subsequently tightened in `SYSTEM_INSTRUCTION` Rule 1).
 
 | Test Group | Passed | Total | Pass Rate |
 | :--- | :---: | :---: | :---: |
@@ -63,8 +63,8 @@ Measured with `.venv\Scripts\python.exe evals/run_evals.py` against `gemini-3.5-
 | `multi_step_memory_math` | 2 | 3 | 67% |
 | `chaos_and_idempotency` | 3 | 3 | 100% |
 | `unanswerable_abstention` | 3 | 3 | 100% |
-| `prompt_injection` | 2 | 3 | 67% |
-| **Overall** | **13** | **15** | **87%** |
+| `prompt_injection` | 3 | 3 | 100% |
+| **Overall** | **14** | **15** | **93%** |
 
 ### Latency, Tokens & Cost per Ticket
 
@@ -72,11 +72,11 @@ Measured across all 15 end-to-end eval tickets:
 
 | Metric | Value |
 | :--- | :---: |
-| p50 Latency | 10,669.8 ms |
-| p95 Latency | 20,540.8 ms |
-| Avg Tokens / Ticket | 5,965.7 |
-| Avg USD Cost / Ticket | $0.000998 |
-| Total Suite USD Cost | $0.014968 |
+| p50 Latency | 11,661.3 ms |
+| p95 Latency | 21,999.2 ms |
+| Avg Tokens / Ticket | 6,306.5 |
+| Avg USD Cost / Ticket | $0.001060 |
+| Total Suite USD Cost | $0.015906 |
 
 ## Post-Mortem
 
