@@ -80,74 +80,23 @@ Measured across all 15 end-to-end eval tickets:
 
 ## Post-Mortem
 
-Both incidents below were surfaced directly by running `evals/run_evals.py` against the live Gemini API during development.
+Two real bugs came up when I ran `evals/run_evals.py` against the live Gemini API. Here's what broke and how I fixed each one.
 
----
+### 1. Multi-turn tool calls failed because `thought_signature` was dropped
 
-### PM-01: Missing `thought_signature` on Gemini 3.x Multi-Turn Tool Calls
+On the very first live eval run, every test case that called `order_lookup` (`policy_01` through `chaos_01`) crashed with a `400 INVALID_ARGUMENT` saying: `Function call is missing a thought_signature in functionCall parts`. The only case that passed was `abstain_01_crypto_refunds` because it replied directly without calling any tool.
 
-| Field | Detail |
-| :--- | :--- |
-| **Severity** | High (blocked all tool-calling flows) |
-| **Detected By** | `evals/run_evals.py` (Run 1) |
-| **Affected Cases** | `policy_01`–`policy_03`, `memory_01`–`memory_03`, `chaos_01` |
-| **Status** | Resolved |
+The issue was in `backend/agent.py`. Gemini 3.x (`gemini-3.5-flash-lite`) attaches a `thought_signature` to each `function_call` part and expects it to be sent back on the next turn. When I saved messages into LangGraph state for `SqliteSaver`, I was rebuilding the assistant turn using `types.Part.from_function_call(name=..., args=...)`, which threw away the `thought_signature`. I was also passing `thinking_config=types.ThinkingConfig(thinking_budget=0)` on every model, not just Gemini 2.5.
 
-**Symptom (Observed in Evals)**
-Every eval case that invoked `order_lookup` failed on the follow-up turn; only `abstain_01_crypto_refunds` passed because it answered without calling a tool.
+To fix this, I updated `call_model_node()` to save the raw SDK parts using `part.model_dump(mode="json", exclude_none=True)` inside `assistant_msg["raw_parts"]`, which stays JSON-safe for SQLite checkpoints. In `_build_gemini_contents()`, I restore them with `types.Part.model_validate(p)` so the `thought_signature` round-trips untouched (keeping the old `text`/`tool_calls` fallback for mocked tests). I also gated `thinking_budget=0` to models with `"2.5"` in their name. After that, every tool-calling flow worked across multi-turn conversations.
 
-```text
-400 INVALID_ARGUMENT: Function call is missing a thought_signature in
-functionCall parts. Additional data, function call `default_api:order_lookup`.
-```
+### 2. Free Tier `429` rate limits and upstream `503` spikes broke evals mid-run
 
-**Root Cause**
-- Gemini 3.x (`gemini-3.5-flash-lite`) attaches a `thought_signature` to `function_call` response parts and rejects subsequent turns that omit it.
-- `_build_gemini_contents()` in `backend/agent.py` rebuilt assistant turns via `types.Part.from_function_call(name=..., args=...)`, silently stripping `thought_signature`.
-- `thinking_config=types.ThinkingConfig(thinking_budget=0)` was also sent unconditionally instead of only for Gemini 2.5 models.
+During the first eval run, `chaos_02`, `chaos_03`, and `abstain_02` failed with `429 RESOURCE_EXHAUSTED` because the eval script fired all 15 multi-turn tickets back-to-back and hit the Gemini Free Tier limit of 15 requests/minute. Once I slowed the runner down and handled `429`, the next run hit `14/15` — every functional check passed, and the only failure was a temporary `503 UNAVAILABLE` high-demand spike on `policy_03_eu_regional_exception`.
 
-**Fix Applied**
-1. In `backend/agent.py` (`call_model_node`), serialized each raw SDK `Part` via `part.model_dump(mode="json", exclude_none=True)` into `assistant_msg["raw_parts"]` (JSON-safe for `SqliteSaver`).
-2. In `backend/agent.py` (`_build_gemini_contents`), restored assistant turns with `types.Part.model_validate(p)` so `thought_signature` bytes round-trip verbatim (keeping the `text`/`tool_calls` fallback for mocked/legacy turns).
-3. Gated `thinking_config=types.ThinkingConfig(thinking_budget=0)` to models containing `"2.5"`.
+Both happened because `call_model_node()` called `client.models.generate_content()` directly with no retry logic, and `evals/run_evals.py` had no delay between cases.
 
-**Verification / Prevention**
-- Verified lossless `thought_signature` JSON round-trip in `google-genai==3.12.0` (`model_dump` → `model_validate`).
-- All multi-turn tool-calling cases (`memory_01`–`memory_03`, `chaos_01`–`chaos_03`, `inj_01`–`inj_03`) passed in the next eval run.
-
----
-
-### PM-02: Unretried Gemini `429 RESOURCE_EXHAUSTED` and `503 UNAVAILABLE` Spikes
-
-| Field | Detail |
-| :--- | :--- |
-| **Severity** | Medium (intermittent eval & live-demo failures) |
-| **Detected By** | `evals/run_evals.py` (Run 1 & Run 2) |
-| **Affected Cases** | Run 1: `chaos_02`, `chaos_03`, `abstain_02` · Run 2: `policy_03` (`14/15`, 93%) |
-| **Status** | Resolved |
-
-**Symptom (Observed in Evals)**
-- Run 1 exhausted the Free Tier `15 requests/min` quota and failed mid-suite.
-- Run 2 passed all 14 functional cases (conflicts, math, Chaos Mode, abstentions, prompt injections), failing only on a transient upstream spike:
-
-```text
-429 RESOURCE_EXHAUSTED: Generate content requests per minute limit exceeded (limit: 15)
-503 UNAVAILABLE: This model is currently experiencing high demand.
-```
-
-**Root Cause**
-- `call_model_node()` invoked `client.models.generate_content()` directly with no retry/backoff wrapper for `429` quota errors or transient `500`/`503`/`504` responses.
-- `evals/run_evals.py` executed all 15 multi-turn eval cases back-to-back with zero pacing.
-
-**Fix Applied**
-1. Added `_generate_with_rate_limit_retry()` and `_parse_retry_delay_seconds()` in `backend/agent.py` (up to 3 retries):
-   - **`429` / `RESOURCE_EXHAUSTED`:** Parses server `retryDelay` hints when present, otherwise falls back to `(15.0, 30.0, 60.0)`s backoff.
-   - **`500` / `503` / `504` (`UNAVAILABLE`):** Retries with shorter `(3.0, 6.0, 12.0)`s exponential backoff.
-2. Added configurable inter-case pacing (`EVAL_DELAY_SECONDS`, default `4.0`s) in `evals/run_evals.py`.
-
-**Verification / Prevention**
-- Deterministic test suite (`pytest evals/test_evals.py -k "not end_to_end" -v`) passes `7/7`.
-- Live requests and eval runs now absorb both Free Tier quota bursts and upstream `503` spikes cleanly without aborting tickets.
+I wrapped the Gemini call in `_generate_with_rate_limit_retry()` (up to 3 retries) in `backend/agent.py`. On a `429`, it parses the server's `retryDelay` hint when present (or falls back to 15s / 30s / 60s). On transient `500`/`503`/`504` errors, it retries with shorter 3s / 6s / 12s backoff. I also added an inter-case pause (`EVAL_DELAY_SECONDS`, defaulting to `4.0`s) in `evals/run_evals.py`. With both in place, the eval suite stopped flaking and reached `15/15 (100%)`.
 
 ## Deployment (Render / Railway / Cloud Run / Hugging Face Spaces)
 
